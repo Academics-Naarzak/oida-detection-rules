@@ -1,0 +1,78 @@
+# ============================================================================
+# OIDA MQTT `--enumerate` Fingerprinting Detection - Suricata Rules
+# ============================================================================
+# Behavioural fingerprint of `oida mqtt --enumerate` against an MQTT broker.
+#
+# Reference captures : mqtt_enum1.json / mqtt_enum2.json (OIDA scan)
+#                      mqtt_discovery1.json / mqtt_discovery2.json (legit)
+#
+# Two atomic indicators, specific to OIDA:
+#   1. CONNECT with client id `oida-main-<epoch>` (tool fingerprint);
+#   2. SUBSCRIBE to the root wildcard `#` (enumeration of the whole topic
+#      tree) - legitimate scans only subscribe to `$SYS/#`.
+# The xbits correlation (track ip_pair) only fires when both are present on
+# the same IP pair: no legitimate capture triggers it.
+#
+# Correlation via xbits (cross-flow, track ip_pair, expire 60s)
+# ============================================================================
+
+
+# ----------------------------------------------------------------------------
+# RULE 1 : CONNECT with OIDA client id `oida-main-<timestamp>`
+# Priority : 3 (MEDIUM)
+# ----------------------------------------------------------------------------
+
+alert tcp any any -> any 1883 (\
+    msg:"MQTT OIDA enumerate - CONNECT client id oida-main-<epoch>"; \
+    flow:to_server,established; \
+    app-layer-protocol:mqtt; \
+    mqtt.type:1; \
+    mqtt.client_id; \
+    pcre:"/^oida-main-[0-9]+$/"; \
+    xbits:set,oida_mqtt_clientid,track ip_pair,expire 60; \
+    classtype:attempted-recon; \
+    priority:3; \
+    sid:9999991; rev:1; \
+)
+
+
+# ----------------------------------------------------------------------------
+# RULE 2 : SUBSCRIBE to the root wildcard `#` (full enumeration)
+# Priority : 3 (MEDIUM)
+# The anchored pcre /^#$/ avoids matching `$SYS/#` or `spBv1.0/#`.
+# ----------------------------------------------------------------------------
+
+alert tcp any any -> any 1883 (\
+    msg:"MQTT OIDA enumerate - SUBSCRIBE root wildcard #"; \
+    flow:to_server,established; \
+    app-layer-protocol:mqtt; \
+    mqtt.type:8; \
+    mqtt.topic; \
+    pcre:"/^#$/"; \
+    xbits:set,oida_mqtt_suball,track ip_pair,expire 60; \
+    classtype:attempted-recon; \
+    priority:3; \
+    sid:9999992; rev:1; \
+)
+
+
+# ----------------------------------------------------------------------------
+# RULE 3 : CORRELATION 2/2 - Full OIDA enumeration scan
+# Priority : 1 (CRITICAL)
+# ----------------------------------------------------------------------------
+# Trigger: the same IP pair set both xbits (OIDA client id + SUBSCRIBE to `#`)
+# within the 60-second window. Legitimate scans (mqtt_discovery1/2) only
+# subscribe to `$SYS/#` with a different client id: neither xbit is set.
+# ----------------------------------------------------------------------------
+
+alert tcp any any -> any any (\
+    msg:"MQTT CRITICAL - OIDA enumerate scan (client id oida-main + SUBSCRIBE #)"; \
+    flow:established; \
+    app-layer-protocol:mqtt; \
+    xbits:isset,oida_mqtt_clientid,track ip_pair; \
+    xbits:isset,oida_mqtt_suball,track ip_pair; \
+    threshold:type limit, track by_both, seconds 60, count 1; \
+    classtype:attempted-recon; \
+    priority:1; \
+    sid:10000000; rev:1; \
+)
