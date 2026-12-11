@@ -25,8 +25,8 @@
 alert mqtt any any -> any any (\
     msg:"MQTT OIDA enumerate - CONNECT client id oida-main-<epoch>"; \
     flow:to_server,established; \
-    mqtt.type:1; \
-    mqtt.client_id; \
+    mqtt.type:CONNECT; \
+    mqtt.connect.clientid; \
     pcre:"/^oida-main-[0-9]+$/"; \
     xbits:set,oida_mqtt_clientid,track ip_pair,expire 60; \
     classtype:attempted-recon; \
@@ -44,8 +44,8 @@ alert mqtt any any -> any any (\
 alert mqtt any any -> any any (\
     msg:"MQTT OIDA enumerate - SUBSCRIBE root wildcard #"; \
     flow:to_server,established; \
-    mqtt.type:8; \
-    mqtt.topic; \
+    mqtt.type:SUBSCRIBE; \
+    mqtt.subscribe.topic; \
     pcre:"/^#$/"; \
     xbits:set,oida_mqtt_suball,track ip_pair,expire 60; \
     classtype:attempted-recon; \
