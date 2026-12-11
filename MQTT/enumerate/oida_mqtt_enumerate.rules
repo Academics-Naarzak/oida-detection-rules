@@ -22,10 +22,9 @@
 # Priority : 3 (MEDIUM)
 # ----------------------------------------------------------------------------
 
-alert tcp any any -> any 1883 (\
+alert mqtt any any -> any any (\
     msg:"MQTT OIDA enumerate - CONNECT client id oida-main-<epoch>"; \
     flow:to_server,established; \
-    app-layer-protocol:mqtt; \
     mqtt.type:1; \
     mqtt.client_id; \
     pcre:"/^oida-main-[0-9]+$/"; \
@@ -42,10 +41,9 @@ alert tcp any any -> any 1883 (\
 # The anchored pcre /^#$/ avoids matching `$SYS/#` or `spBv1.0/#`.
 # ----------------------------------------------------------------------------
 
-alert tcp any any -> any 1883 (\
+alert mqtt any any -> any any (\
     msg:"MQTT OIDA enumerate - SUBSCRIBE root wildcard #"; \
     flow:to_server,established; \
-    app-layer-protocol:mqtt; \
     mqtt.type:8; \
     mqtt.topic; \
     pcre:"/^#$/"; \
@@ -65,10 +63,9 @@ alert tcp any any -> any 1883 (\
 # subscribe to `$SYS/#` with a different client id: neither xbit is set.
 # ----------------------------------------------------------------------------
 
-alert tcp any any -> any any (\
+alert mqtt any any -> any any (\
     msg:"MQTT CRITICAL - OIDA enumerate scan (client id oida-main + SUBSCRIBE #)"; \
     flow:established; \
-    app-layer-protocol:mqtt; \
     xbits:isset,oida_mqtt_clientid,track ip_pair; \
     xbits:isset,oida_mqtt_suball,track ip_pair; \
     threshold:type limit, track by_both, seconds 60, count 1; \
